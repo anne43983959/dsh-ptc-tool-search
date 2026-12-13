@@ -1,9 +1,9 @@
-# PTC Tool Search（本地 0.4.0）
+# PTC Tool Search（本地 0.5.0，0.3.0-rc.1）
 
 [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) 的本地分支，用于 DeepSeek Harness
-**0.2.1-rc.5 / 0.2.2-rc.x** 的 PTC 渐进式工具发现。
+**0.3.0-rc.1** 的 PTC 渐进式工具发现。
 
-**0.4.0 是破坏性变更**：搜索不再装载工具。
+**0.5.0 为 0.3.0-rc.1 适配版**：搜索仍不装载工具。
 
 - 常驻 `tools:index` section 列出全部已注册工具（按组、无描述）；
 - `tool_search` 只读，只返回“关键词命中且未装载”的工具及描述；
@@ -16,11 +16,10 @@
 
 `agent/created` 时只对 PTC agent 生效，判定为以下任一：
 
-1. 注册表仍暴露 `run_code`；
-2. 会话头 `agentPreset: "ptc"`；
-3. 选中的执行器 describe 出 `run_code`。
+1. `ctx.tools.getAll(agent)` 仍暴露 `run_code`；
+2. 会话头 `agentPreset: "ptc"`。
 
-激活后：构建注册目录（排除 `run_code`）、把全局工具收窄到 permanent + 已装载、注册
+激活后：从 `ctx.tools.getAll(agent)` 构建目录（排除 `run_code`）、把全局工具收窄到 permanent + 已装载、注册
 `tool_search` / `tool_load` / `tool_unload` / `tool_require` / `tool_inventory`，并渲染常驻索引 section。
 
 ## 工具

@@ -142,9 +142,11 @@ function markCalled(state, name, turn, step) {
 }
 
 function admittedOf(ctx, state, exec) {
-  if (exec === undefined || exec.toolSet === undefined) return null;
+  const step = exec === undefined ? undefined : exec.toolStep;
+  if (step === undefined) return null;
   try {
-    return new Set(ctx.tools.schemas(state.agent, exec.toolSet).map(tool => tool.name));
+    const declarations = Array.isArray(step.declarations) ? step.declarations : [];
+    return new Set(declarations.map(tool => tool.name));
   } catch {
     return null;
   }
@@ -628,15 +630,23 @@ function buildToolInventory(state, config) {
 function isPtcAgent(ctx, agent, schemas) {
   if (schemas.some(tool => tool.name === 'run_code')) return true;
   if (agent?.session?.header?.agentPreset === 'ptc') return true;
-  try {
-    const executor = ctx.tools.selectExecutor?.(agent);
-    if (executor === undefined || typeof executor.describe !== 'function') return false;
-    const described = executor.describe(schemas);
-    return Array.isArray(described?.schemas)
-      && described.schemas.some(schema => schema?.name === 'run_code');
-  } catch {
-    return false;
+  return false;
+}
+
+function collectCatalog(ctx, agent) {
+  const seen = new Map();
+  const add = (list) => {
+    for (const tool of Array.isArray(list) ? list : []) {
+      if (tool && typeof tool.name === 'string' && tool.name !== 'run_code') seen.set(tool.name, tool);
+    }
+  };
+  try { add(ctx.tools.getAll()); } catch (err) {
+    console.warn('[ptc-tool-search] unscoped getAll failed: ' + String((err && err.message) || err));
   }
+  try { add(ctx.tools.getAll(agent)); } catch (err) {
+    console.warn('[ptc-tool-search] agent getAll failed: ' + String((err && err.message) || err));
+  }
+  return [...seen.values()];
 }
 
 export function apply(ctx, options = {}) {
@@ -779,10 +789,10 @@ export function apply(ctx, options = {}) {
   }, 'ptc-tool-search: session tracking');
 
   ctx.on('agent/created', ({ agent }) => {
-    const schemas = ctx.tools.schemas(agent);
-    if (!isPtcAgent(ctx, agent, schemas)) return;
-    if (schemas.some(tool => tool.name === 'tool_search')) throw new Error('A tool_search tool already exists; enable only one discovery plugin');
-    const catalog = schemas.filter(tool => tool.name !== 'run_code')
+    const agentView = ctx.tools.getAll(agent);
+    if (!isPtcAgent(ctx, agent, agentView)) return;
+    if (agentView.some(tool => tool.name === 'tool_search')) throw new Error('A tool_search tool already exists; enable only one discovery plugin');
+    const catalog = collectCatalog(ctx, agent)
       .map(tool => ({ name: tool.name, description: tool.description ?? '' }));
     const permanent = new Set(config.permanentTools.filter(name => catalog.some(tool => tool.name === name)));
     const state = {

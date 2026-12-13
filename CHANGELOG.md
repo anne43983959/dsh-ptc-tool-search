@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — 2026-12-13
+
+0.3.0-rc.1 build in a separate directory; the 0.4.0 tree stays untouched for 0.2.x.
+
+### Changed
+
+- Catalog and PTC detection now use `ctx.tools.getAll(agent)` (was `ctx.tools.schemas(agent)`).
+- Catalog unions the unscoped view (`ctx.tools.getAll()`) with the agent view: a 0.3 PTC root lists only the program entry, so the agent view alone yields an empty searchable catalog.
+- Admission reconciliation reads `exec.toolStep.declarations` (was `exec.toolSet`).
+- `isPtcAgent` no longer probes `ctx.tools.selectExecutor` (removed upstream); `run_code` presence and `agentPreset` remain.
+- Tests mock `getAll` and `toolStep`.
+
 ## 0.4.0 — 2026-11-17
 
 Breaking change: discovery no longer loads tools, and a resident index names every registered tool.

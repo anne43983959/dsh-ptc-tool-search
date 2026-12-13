@@ -1,8 +1,8 @@
-# PTC Tool Search (local 0.4.0)
+# PTC Tool Search (local 0.5.0, 0.3.0-rc.1)
 
-Local fork of [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) for PTC-only progressive tool discovery on DeepSeek Harness **0.2.1-rc.5 / 0.2.2-rc.x**.
+Local fork of [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) for PTC-only progressive tool discovery on DeepSeek Harness **0.3.0-rc.1**.
 
-**0.4.0 is a breaking release.** Discovery no longer loads tools:
+**0.5.0 is the 0.3.0-rc.1 build.** Discovery still never loads tools:
 
 - a resident `tools:index` section names every registered tool (grouped, no descriptions);
 - `tool_search` is read-only and returns only keyword matches that are **not loaded**, with descriptions;
@@ -15,11 +15,10 @@ mapping, PTC activation detection, and the schema-subset guard. It is not publis
 
 On `agent/created` the plugin activates only for PTC agents, recognised by any of:
 
-1. the registry still exposes `run_code`;
-2. the session header has `agentPreset: "ptc"`;
-3. the selected executor describes `run_code`.
+1. the registry still exposes `run_code` via `ctx.tools.getAll(agent)`;
+2. the session header has `agentPreset: "ptc"`.
 
-When active, the plugin builds a catalog of registered tools (excluding `run_code`), restricts the agent's global
+When active, the plugin builds a catalog from `ctx.tools.getAll(agent)` (excluding `run_code`), restricts the agent's global
 tools to the permanent set plus loaded tools, registers `tool_search`, `tool_load`, `tool_unload`,
 `tool_require`, and `tool_inventory`, and renders the resident index section.
 

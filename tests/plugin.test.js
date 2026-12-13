@@ -22,7 +22,20 @@ function fixture(options = {}) {
       .concat([...state.own.values()]);
   };
   const ctx = {
-    tools: { schemas: visible, get: (name, agent) => visible(agent).find(t => t.name === name) },
+    tools: {
+      getAll: (agent) => {
+        if (agent === undefined) return catalog.slice();
+        const state = agents.get(agent);
+        const list = visible(agent, undefined);
+        return state && state.runCodeInSchemas === false ? list.filter(t => t.name !== 'run_code') : list;
+      },
+      get: (name, agent) => {
+        const state = agents.get(agent);
+        const list = visible(agent, undefined);
+        const filtered = state && state.runCodeInSchemas === false ? list.filter(t => t.name !== 'run_code') : list;
+        return filtered.find(t => t.name === name);
+      },
+    },
     systemPrompt: {
       getSectionOrder: () => 700,
       section: definition => { sections.push(definition); return () => {}; },
@@ -36,9 +49,9 @@ function fixture(options = {}) {
     },
     effect: fn => { effects.push(fn()); },
   };
-  function create({ ptc = true, denied = [], whenFalse = [], sessionId = 'sess-1', agentPreset = ptc ? 'ptc' : 'standard', runCodeInSchemas = ptc, executorPtc = false } = {}) {
+  function create({ ptc = true, denied = [], whenFalse = [], sessionId = 'sess-1', agentPreset = ptc ? 'ptc' : 'standard', runCodeInSchemas = ptc } = {}) {
     const agent = { session: { id: sessionId, header: { id: sessionId, agentPreset } } };
-    const state = { own: new Map(), masks: [], denied: new Set(denied), whenFalse: new Set(whenFalse) };
+    const state = { own: new Map(), masks: [], denied: new Set(denied), whenFalse: new Set(whenFalse), runCodeInSchemas: Boolean(runCodeInSchemas) };
     agents.set(agent, state);
     agent.ctx = {
       effect: fn => fn(),
@@ -52,13 +65,7 @@ function fixture(options = {}) {
         register: def => { state.own.set(def.name, def); return () => state.own.delete(def.name); },
       },
     };
-    const original = ctx.tools.schemas;
-    const originalExecutor = ctx.tools.selectExecutor;
-    if (!runCodeInSchemas) ctx.tools.schemas = (a, toolSet) => original(a, toolSet).filter(t => t.name !== 'run_code');
-    if (executorPtc) ctx.tools.selectExecutor = () => ({ describe: () => ({ schemas: [{ name: 'run_code' }] }) });
     for (const handler of handlers.get('agent/created') ?? []) handler({ agent });
-    ctx.tools.schemas = original;
-    ctx.tools.selectExecutor = originalExecutor;
     return agent;
   }
   apply(ctx, { permanentTools: ['bash'], ...options });
@@ -66,7 +73,14 @@ function fixture(options = {}) {
     const session = { header: { id: payload.sessionId ?? 'sess-1' } };
     for (const handler of handlers.get('session/event') ?? []) handler(session, payload);
   }
-  const execFor = (agent, toolSet) => ({ agent, signal: new AbortController().signal, ...(toolSet === undefined ? {} : { toolSet }) });
+  const execFor = (agent, toolSet) => {
+    const exec = { agent, signal: new AbortController().signal };
+    if (toolSet !== undefined) {
+      const declarations = visible(agent, toolSet);
+      exec.toolStep = { declarations, declares: (definition) => declarations.includes(definition) };
+    }
+    return exec;
+  };
   const call = (tool, agent, args, toolSet = {}) => ctx.tools.get(tool, agent).execute(args, execFor(agent, toolSet));
   return {
     create, visible, agents, handlers, catalog, sections, unload: () => effects.forEach(fn => fn()), event, call, execFor,
