@@ -1,8 +1,8 @@
-# PTC Tool Search (local 0.5.0, 0.3.0-rc.1)
+# PTC Tool Search (local 0.5.1, 0.3.0-rc.1)
 
 Local fork of [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) for PTC-only progressive tool discovery on DeepSeek Harness **0.3.0-rc.1**.
 
-**0.5.0 is the 0.3.0-rc.1 build.** Discovery still never loads tools:
+**0.5.1 is the 0.3.0-rc.1 build.** On rc.1 the PTC model surface exposes only `run_code`; discovery tools are program bindings, so call `await tools.tool_search(...)` and `await tools.tool_load(...)` inside a `run_code` program. A `tools:discovery` prompt section states this. Discovery still never loads tools:
 
 - a resident `tools:index` section names every registered tool (grouped, no descriptions);
 - `tool_search` is read-only and returns only keyword matches that are **not loaded**, with descriptions;

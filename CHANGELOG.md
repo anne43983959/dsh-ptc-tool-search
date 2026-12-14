@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1 — 2026-12-14
+
+0.3.0-rc.1 PTC surface fix: discovery tools are program bindings, not top-level tools.
+
+### Fixed
+
+- Catalog refresh on `turn/start` and lazily in `tool_search`: `agent/created` can see only `run_code`, so the catalog was empty even though the tools registered.
+- Registration no longer calls `restrict` with an empty allow list.
+- Registration is retried at `turn/start` if the initial `agent/created` install failed.
+
+### Added
+
+- A `tools:discovery` system-prompt section: if `tool_search` is not a top-level tool (DSH 0.3.0-rc.1 PTC), call `tools.tool_search(...)` / `tools.tool_load(...)` inside `run_code` programs.
+
 ## 0.5.0 — 2026-12-13
 
 0.3.0-rc.1 build in a separate directory; the 0.4.0 tree stays untouched for 0.2.x.

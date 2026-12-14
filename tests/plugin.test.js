@@ -286,13 +286,19 @@ test('skill event clears gating and auto-loads mapped tools', async () => {
 test('instantiate index section renders names, gated marks, and no descriptions', async () => {
   const f = fixture({ gatedTools: { gated_tool: 'demo' } });
   const a = f.create();
-  assert.equal(f.sections.length, 1);
-  const text = f.sections[0].text({ scope: a });
+  assert.equal(f.sections.length, 2);
+  const index = f.sections.find(section => section.name === 'tools:index');
+  const discovery = f.sections.find(section => section.name === 'tools:discovery');
+  assert.ok(index);
+  assert.ok(discovery);
+  const text = index.text({ scope: a });
   assert.match(text, /TOOL INDEX/);
   assert.match(text, /read_image/);
   assert.match(text, /gated_tool\[demo\]/);
   assert.equal(text.includes('Render document pages'), false);
-  assert.equal(f.sections[0].text({ scope: {} }), '');
+  assert.equal(index.text({ scope: {} }), '');
+  assert.match(discovery.text(), /tools\.tool_search/);
+  assert.match(discovery.text(), /tools\.tool_load/);
 });
 
 test('inventory exposes counters, gating and admission state', async () => {

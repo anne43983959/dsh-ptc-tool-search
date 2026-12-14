@@ -72,9 +72,11 @@ function sortByOldest(state, names) {
 }
 
 function applyRestriction(state) {
-  const replacement = state.agent.ctx.tools.restrict({ allow: [...state.permanent, ...state.selected] });
+  const allowed = [...state.permanent, ...state.selected];
   if (typeof state.restriction === 'function') state.restriction();
-  state.restriction = replacement;
+  state.restriction = () => {};
+  if (allowed.length === 0) return;
+  state.restriction = state.agent.ctx.tools.restrict({ allow: allowed });
 }
 
 function unloadNames(state, names, reason, resetLatch = true) {
@@ -274,6 +276,7 @@ function buildToolSearch(state, config) {
     async execute(args, exec) {
       if (exec.agent !== state.agent) throw new Error('Search requires its owning live agent');
       exec.signal.throwIfAborted();
+      if (state.catalog.length === 0) refreshCatalog(state.ctx, config, state);
       const unloadedGated = reconcile(state, state.ctx, config, exec).map(item => item.name);
       const query = typeof args?.query === 'string' ? args.query.trim() : '';
       if (query.length === 0) throw new Error('query is required: the tool index is already in the SDK; pass a keyword or an exact tool name');
@@ -649,6 +652,47 @@ function collectCatalog(ctx, agent) {
   return [...seen.values()];
 }
 
+function refreshCatalog(ctx, config, state) {
+  const fresh = collectCatalog(ctx, state.agent)
+    .map(tool => ({ name: tool.name, description: tool.description ?? '' }));
+  if (fresh.length === 0) return false;
+  const names = new Set(fresh.map(tool => tool.name));
+  state.catalog = fresh;
+  state.permanent = new Set(config.permanentTools.filter(name => names.has(name)));
+  const gated = new Map();
+  for (const [tool, skill] of Object.entries(config.gatedTools)) {
+    if (names.has(tool)) gated.set(tool, skill);
+  }
+  for (const [tool, skill] of state.knownGated) {
+    if (names.has(tool) && skill !== null && skill !== undefined) gated.set(tool, skill);
+  }
+  state.knownGated = gated;
+  for (const name of [...state.selected]) if (!names.has(name)) state.selected.delete(name);
+  return true;
+}
+
+function installAgentTools(state, config) {
+  const agent = state.agent;
+  return agent.ctx.effect(() => {
+    const allowed = [...state.permanent];
+    if (allowed.length > 0) state.restriction = agent.ctx.tools.restrict({ allow: allowed });
+    else state.restriction = () => {};
+    const unregisterSearch = agent.ctx.tools.register(buildToolSearch(state, config));
+    const unregisterLoad = agent.ctx.tools.register(buildToolLoad(state, config));
+    const unregisterUnload = agent.ctx.tools.register(buildToolUnload(state, config));
+    const unregisterInventory = agent.ctx.tools.register(buildToolInventory(state, config));
+    const unregisterRequire = agent.ctx.tools.register(buildToolRequire(state, config));
+    return () => {
+      unregisterSearch();
+      unregisterLoad();
+      unregisterUnload();
+      unregisterInventory();
+      unregisterRequire();
+      if (typeof state.restriction === 'function') state.restriction();
+    };
+  });
+}
+
 export function apply(ctx, options = {}) {
   const config = {
     enabled: true,
@@ -722,6 +766,34 @@ export function apply(ctx, options = {}) {
     }
   }
 
+  if (typeof ctx.systemPrompt?.section === 'function') {
+    try {
+      let order;
+      try {
+        const base = ctx.systemPrompt.getSectionOrder('TOOLS_SDK');
+        order = Number.isFinite(base) ? base - 2 : undefined;
+      } catch {
+        order = undefined;
+      }
+      const definition = {
+        name: 'tools:discovery',
+        text: () => [
+          '## Tool discovery on this host',
+          'If a top-level tool_search / tool_load tool is exposed, call it directly.',
+          'On hosts whose PTC surface exposes only run_code (DSH 0.3.0-rc.1), call discovery from inside a program:',
+          'const found = await tools.tool_search({ query: "office" });',
+          'await tools.tool_load({ names: [found.tools[0].name] });',
+          'Do not assume tool_search exists as a top-level tool.',
+        ].join('\n'),
+      };
+      if (typeof order === 'number') definition.order = order;
+      const dispose = ctx.systemPrompt.section(definition);
+      if (typeof dispose === 'function') ctx.effect(() => dispose);
+    } catch {
+      /* optional guidance */
+    }
+  }
+
   function onSessionEvent(session, event) {
     const id = sessionIdOf(session);
     const state = sessionOwners.get(id);
@@ -736,6 +808,15 @@ export function apply(ctx, options = {}) {
       state.controlInStep = false;
       state.businessInStep = false;
       state.controlViolation = '';
+      refreshCatalog(ctx, config, state);
+      if (state.installed !== true) {
+        try {
+          state.install = installAgentTools(state, config);
+          state.installed = true;
+        } catch (err) {
+          console.warn('[ptc-tool-search] deferred registration failed: ' + String((err && err.message) || err));
+        }
+      }
       return;
     }
     if (event.type === 'step/start') {
@@ -824,30 +905,18 @@ export function apply(ctx, options = {}) {
     for (const [tool, skill] of Object.entries(config.gatedTools)) {
       if (catalog.some(entry => entry.name === tool)) state.knownGated.set(tool, skill);
     }
-    const dispose = agent.ctx.effect(() => {
-      state.restriction = agent.ctx.tools.restrict({ allow: [...state.permanent] });
-      const search = buildToolSearch(state, config);
-      const load = buildToolLoad(state, config);
-      const unload = buildToolUnload(state, config);
-      const inventory = buildToolInventory(state, config);
-      const requireTool = buildToolRequire(state, config);
-      const unregisterSearch = agent.ctx.tools.register(search);
-      const unregisterLoad = agent.ctx.tools.register(load);
-      const unregisterUnload = agent.ctx.tools.register(unload);
-      const unregisterInventory = agent.ctx.tools.register(inventory);
-      const unregisterRequire = agent.ctx.tools.register(requireTool);
-      if (state.sessionId) sessionOwners.set(state.sessionId, state);
-      return () => {
-        if (state.sessionId) sessionOwners.delete(state.sessionId);
-        unregisterSearch();
-        unregisterLoad();
-        unregisterUnload();
-        unregisterInventory();
-        unregisterRequire();
-        state.restriction();
-      };
+    if (state.sessionId) sessionOwners.set(state.sessionId, state);
+    try {
+      state.install = installAgentTools(state, config);
+      state.installed = true;
+    } catch (err) {
+      state.installed = false;
+      console.warn('[ptc-tool-search] registration failed: ' + String((err && err.message) || err));
+    }
+    owners.set(agent, () => {
+      if (state.sessionId) sessionOwners.delete(state.sessionId);
+      if (typeof state.install === 'function') state.install();
     });
-    owners.set(agent, dispose);
   });
 
   ctx.on('agent/disposed', ({ agent }) => {
