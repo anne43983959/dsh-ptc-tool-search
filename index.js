@@ -276,7 +276,7 @@ function buildToolSearch(state, config) {
     async execute(args, exec) {
       if (exec.agent !== state.agent) throw new Error('Search requires its owning live agent');
       exec.signal.throwIfAborted();
-      if (state.catalog.length === 0) refreshCatalog(state.ctx, config, state);
+      refreshCatalog(state.ctx, config, state);
       const unloadedGated = reconcile(state, state.ctx, config, exec).map(item => item.name);
       const query = typeof args?.query === 'string' ? args.query.trim() : '';
       if (query.length === 0) throw new Error('query is required: the tool index is already in the SDK; pass a keyword or an exact tool name');
@@ -824,6 +824,7 @@ export function apply(ctx, options = {}) {
       state.pendingAdmission.clear();
       state.controlInStep = false;
       state.businessInStep = false;
+      refreshCatalog(ctx, config, state);
       return;
     }
     if (event.type !== 'tool/call' && event.type !== 'tool/ptc-dispatch') return;

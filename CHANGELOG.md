@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 — 2026-12-14
+
+- Refresh the catalog on every `step/start` and on every `tool_search` execution, not only at `turn/start` and not only when empty: the agent's base tools (pwsh/read/write/skill/web_*) are assembled after `turn/start`, so the index stayed at app-scope tools only.
+
 ## 0.5.1 — 2026-12-14
 
 0.3.0-rc.1 PTC surface fix: discovery tools are program bindings, not top-level tools.

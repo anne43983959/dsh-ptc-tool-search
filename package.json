@@ -1,6 +1,6 @@
 {
   "name": "@hrygo/dsh-ptc-tool-search",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "type": "module",
   "main": "./index.js",
   "description": "Per-agent progressive tool discovery for DeepSeek Harness PTC (0.3.0-rc.1 build)",
