@@ -1,5 +1,7 @@
 # PTC Tool Search (local 0.4.0)
 
+> **当前分支 v0.4.0｜022/rc5 原版稳定基线，030 不使用本副本**：适用于 DSH 0.2.1-rc.5 / 0.2.2-rc.x；030（0.3.0-rc.2）使用独立目录 `plugins/dsh-ptc-tool-search-030` 的 0.5.5 修订。已知边界见下文 Limitations；rc.2 的 catalog 修复与 0.5.x 行为不在 0.4.0 范围内。
+
 Local fork of [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) for PTC-only progressive tool discovery on DeepSeek Harness **0.2.1-rc.5 / 0.2.2-rc.x**.
 
 **0.4.0 is a breaking release.** Discovery no longer loads tools:
