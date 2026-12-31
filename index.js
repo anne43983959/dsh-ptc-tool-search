@@ -9,11 +9,13 @@ const DEFAULT_PERMANENT = ['pwsh', 'read', 'write', 'edit', 'memory_read', 'skil
 const DEFAULT_LOAD_BATCH = 5;
 const DEFAULT_SEARCH_DESCRIPTION_CHARS = 500;
 const DEFAULT_ACTIVATION_SKILLS = {
-  office_render: 'office',
+  document_render: 'office',
+  document_convert: 'office',
+  document_recalculate: 'office',
   office_convert: 'office',
-  office_recalculate: 'office',
 };
 const CONTROL_TOOLS = new Set(['tool_search', 'tool_load', 'tool_unload', 'tool_require']);
+const OWN_TOOL_NAMES = new Set([...CONTROL_TOOLS, 'tool_inventory']);
 
 const GROUPS = [
   ['word', /^(word_|office_.*docx|office_.*word)/i],
@@ -72,11 +74,23 @@ function sortByOldest(state, names) {
 }
 
 function applyRestriction(state) {
-  const allowed = [...state.permanent, ...state.selected];
+  if (state.installed !== true) return;
+  const allowed = [...new Set([...state.permanent, ...state.selected])].sort();
+  const key = allowed.join('\u0000');
+  if (state.restrictionInstalled === true && state.restrictionKey === key) return;
   if (typeof state.restriction === 'function') state.restriction();
   state.restriction = () => {};
+  state.restrictionInstalled = false;
+  state.restrictionKey = '';
   if (allowed.length === 0) return;
-  state.restriction = state.agent.ctx.tools.restrict({ allow: allowed });
+  try {
+    const release = state.agent.ctx.tools.restrict({ allow: allowed });
+    state.restriction = typeof release === 'function' ? release : () => {};
+    state.restrictionInstalled = true;
+    state.restrictionKey = key;
+  } catch (err) {
+    console.warn('[ptc-tool-search] restriction install failed: ' + String((err && err.message) || err));
+  }
 }
 
 function unloadNames(state, names, reason, resetLatch = true) {
@@ -640,55 +654,79 @@ function collectCatalog(ctx, agent) {
   const seen = new Map();
   const add = (list) => {
     for (const tool of Array.isArray(list) ? list : []) {
-      if (tool && typeof tool.name === 'string' && tool.name !== 'run_code') seen.set(tool.name, tool);
+      if (!tool || typeof tool.name !== 'string') continue;
+      if (tool.name === 'run_code' || OWN_TOOL_NAMES.has(tool.name)) continue;
+      if (!seen.has(tool.name)) seen.set(tool.name, { name: tool.name, description: tool.description ?? '' });
     }
   };
-  try { add(ctx.tools.getAll()); } catch (err) {
-    console.warn('[ptc-tool-search] unscoped getAll failed: ' + String((err && err.message) || err));
+  const sources = [
+    ['getAll()', () => ctx.tools.getAll()],
+    ['getAll(agent)', () => ctx.tools.getAll(agent)],
+  ];
+  const registrations = ctx.tools.registrations;
+  if (registrations && typeof registrations.getAll === 'function') {
+    sources.push(['registrations.getAll()', () => registrations.getAll()]);
+    sources.push(['registrations.getAll(agent)', () => registrations.getAll(agent)]);
   }
-  try { add(ctx.tools.getAll(agent)); } catch (err) {
-    console.warn('[ptc-tool-search] agent getAll failed: ' + String((err && err.message) || err));
+  for (const [label, read] of sources) {
+    try { add(read()); } catch (err) {
+      console.warn('[ptc-tool-search] ' + label + ' failed: ' + String((err && err.message) || err));
+    }
   }
   return [...seen.values()];
 }
 
 function refreshCatalog(ctx, config, state) {
-  const fresh = collectCatalog(ctx, state.agent)
-    .map(tool => ({ name: tool.name, description: tool.description ?? '' }));
-  if (fresh.length === 0) return false;
-  const names = new Set(fresh.map(tool => tool.name));
-  state.catalog = fresh;
-  state.permanent = new Set(config.permanentTools.filter(name => names.has(name)));
-  const gated = new Map();
-  for (const [tool, skill] of Object.entries(config.gatedTools)) {
-    if (names.has(tool)) gated.set(tool, skill);
+  // rc.2 registers some inherited base tools (glob/grep/jobs/team/...) after the first restriction is installed. visible()/registrations.getAll(agent) then hides them, so a normal read can never discover them. Lift our own mask synchronously, read the complete inherited view, then reinstall the updated mask in finally. No other tool executes during this window.
+  const release = state.restrictionInstalled === true && typeof state.restriction === 'function' ? state.restriction : null;
+  if (release !== null) {
+    state.restriction = () => {};
+    state.restrictionInstalled = false;
+    state.restrictionKey = '';
+    try { release(); } catch (err) {
+      console.warn('[ptc-tool-search] restriction release failed: ' + String((err && err.message) || err));
+    }
   }
-  for (const [tool, skill] of state.knownGated) {
-    if (names.has(tool) && skill !== null && skill !== undefined) gated.set(tool, skill);
+  try {
+    const fresh = collectCatalog(ctx, state.agent);
+    if (fresh.length === 0) return false;
+    const names = new Set(fresh.map(tool => tool.name));
+    state.catalog = fresh;
+    state.permanent = new Set(config.permanentTools.filter(name => names.has(name)));
+    const gated = new Map();
+    for (const [tool, skill] of state.knownGated) {
+      if (names.has(tool) && skill !== null && skill !== undefined) gated.set(tool, skill);
+    }
+    for (const [tool, skill] of Object.entries(config.gatedTools)) {
+      if (names.has(tool) && !state.skillsActivated.has(skill)) gated.set(tool, skill);
+    }
+    state.knownGated = gated;
+    for (const name of [...state.selected]) if (!names.has(name)) state.selected.delete(name);
+    return true;
+  } finally {
+    applyRestriction(state);
   }
-  state.knownGated = gated;
-  for (const name of [...state.selected]) if (!names.has(name)) state.selected.delete(name);
-  return true;
 }
 
 function installAgentTools(state, config) {
   const agent = state.agent;
   return agent.ctx.effect(() => {
-    const allowed = [...state.permanent];
-    if (allowed.length > 0) state.restriction = agent.ctx.tools.restrict({ allow: allowed });
-    else state.restriction = () => {};
     const unregisterSearch = agent.ctx.tools.register(buildToolSearch(state, config));
     const unregisterLoad = agent.ctx.tools.register(buildToolLoad(state, config));
     const unregisterUnload = agent.ctx.tools.register(buildToolUnload(state, config));
     const unregisterInventory = agent.ctx.tools.register(buildToolInventory(state, config));
     const unregisterRequire = agent.ctx.tools.register(buildToolRequire(state, config));
     return () => {
+      state.installed = false;
+      state.restrictionInstalled = false;
+      state.restrictionKey = '';
       unregisterSearch();
       unregisterLoad();
       unregisterUnload();
       unregisterInventory();
       unregisterRequire();
       if (typeof state.restriction === 'function') state.restriction();
+      state.restriction = () => {};
     };
   });
 }
@@ -813,6 +851,7 @@ export function apply(ctx, options = {}) {
         try {
           state.install = installAgentTools(state, config);
           state.installed = true;
+          applyRestriction(state);
         } catch (err) {
           console.warn('[ptc-tool-search] deferred registration failed: ' + String((err && err.message) || err));
         }
@@ -840,6 +879,7 @@ export function apply(ctx, options = {}) {
     if (name === 'skill' && event.type === 'tool/ptc-dispatch' && event.data?.isError !== true) {
       const skill = skillNameFromArguments(event.data?.arguments);
       if (skill !== '') {
+        state.skillsActivated.add(skill);
         for (const [toolName, requiredSkill] of [...state.knownGated.entries()]) {
           if (requiredSkill === skill) state.knownGated.delete(toolName);
         }
@@ -897,6 +937,9 @@ export function apply(ctx, options = {}) {
       businessInStep: false,
       controlViolation: '',
       restriction: null,
+      restrictionInstalled: false,
+      restrictionKey: '',
+      skillsActivated: new Set(),
       sessionId: sessionIdOf(agent.session),
       knownGated: new Map(),
       pendingAdmission: new Map(),
@@ -910,6 +953,7 @@ export function apply(ctx, options = {}) {
     try {
       state.install = installAgentTools(state, config);
       state.installed = true;
+      applyRestriction(state);
     } catch (err) {
       state.installed = false;
       console.warn('[ptc-tool-search] registration failed: ' + String((err && err.message) || err));

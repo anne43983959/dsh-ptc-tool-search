@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.5.5 — 2026-12-15
+
+### Fixed
+
+- DSH 0.3.0-rc.2 catalog completeness: some inherited base tools are registered after 0.5.4 installs its first restriction (`glob`, `grep`, `job_*`, `subagent`, goal/todo/ask-user etc.). `registrations.getAll(agent)` honours the active restrict mask, so those late registrations were invisible to `refreshCatalog`; they never entered `state.catalog`, `tool_search` could not find them, and `tool_load` could not load them (a regression from 022, where `ctx.tools.schemas(agent)` covered them).
+- `refreshCatalog` now synchronously releases this plugin's own restriction before reading the inherited view, collects the complete catalog (including late base tools), updates permanent/selected/gated state, and reinstalls the updated restriction in `finally`. No other tool executes during the lift window; the final visible set is unchanged (permanent + selected + own controls).
+- Added regression test `rc2 contract: inherited base tools registered after the first restriction are discovered and loadable` (rc2-regression suite now 5 tests): late base tools enter catalog/inventory, `tool_search` finds `glob`, `tool_load` exposes it next request, unloaded siblings stay hidden, permanent tools remain visible, one restriction mask remains active.
+
+### Tests
+
+- `tests/plugin.test.js` 21/21, `tests/search.test.js` 9/9, `tests/rc2-regression.test.js` 5/5.
+
+### Live acceptance — 2026-12-15 12:05 (fresh rc.2 process, Web GUI port 61770)
+
+- Initial SDK exposed 12 direct bindings; `grep`/`glob`/`office_read`/`subagent` were `undefined` until loaded. `tool_inventory`: permanent=`[edit,memory_read,pwsh,read,skill,write]`, selected/loaded only permanent, **availableCount=141** (groups singleton55, word8, excel16, ppt2, web39, media2, team9, **file2**, **jobs3**, **orchestration5**), memoryRead=available, gated four office tools.
+- `tool_search({query:"grep"})` → matched=1, tools=[grep], selected stayed empty. Direct no-search `tool_load({names:["glob"]})` → loaded `[glob]`, `admissionChecked=true`; next request SDK exposed `glob`, actual `glob({pattern:"*.mjs", path:".sandbox/ptc-tool-search-deploy-20261215"})` returned 9 paths. `tool_unload({names:["glob"]})` → selected empty, loaded restored to six permanent, headroom16/capacity16.
+- Prompt stability: T29S1 seq5494 only appended tools:index[2673] update (no full tools:sdk churn from unrestricted read); after glob load seq5526 tools:sdk=14,584 chars (only +970 over baseline 13,614); after unload seq5543 tools:sdk=13,614. Lifting/reinstalling mask in refreshCatalog produced no per-step prompt churn.
+- Catalog/regression tests after fix: 21 + 9 + 5 = 35 passed; the new late-registration case fails on the 0.5.4 backup (4/5).
+
+## 0.5.4 — 2026-12-15
+
+### Fixed
+
+- DSH 0.3.0-rc.2 PTC regression: `ctx.tools.getAll(agent)` returns only the root entry (`run_code`) and the unscoped view misses agent/preset-scoped base tools. The catalog therefore dropped `pwsh/read/write/edit/memory_read/skill`, `permanentTools` resolved empty, and `restrict({allow})` was never installed. The un-restricted PTC SDK then declared every registered tool (about 183–186 KB of `tools:sdk`) and every tool_load/tool_unload appended another full snapshot to the in-history system prompt.
+- Catalog collection now also reads scoped visible registrations through the rc.2 runtime `ctx.tools.registrations.getAll(...)` when present (public `getAll()` fallbacks kept), filters `run_code` and the plugin's own five control tools, and refreshes before restriction is evaluated.
+- Restriction installation is deferred and idempotent: `applyRestriction` keys on sorted `permanent ∪ selected`, releases the previous mask, records success only after `restrict()` returns, logs failure without marking installed, and is retried from catalog refreshes. `installAgentTools` resets state on disposal.
+- `refreshCatalog` re-applies restrictions. Gated-tool marks cleared by a successful skill activation are tracked with `skillsActivated` and are no longer re-seeded from `config.gatedTools` on every refresh.
+- Mount config and default activation map now use the current official tools `document_render`, `document_convert`, `document_recalculate` (keeping `office_convert`), so loading the `office` skill auto-loads the three document tools.
+
+### Tests
+
+- Added `tests/rc2-regression.test.js` (4 tests) with an rc.2 contract fixture: `getAll(agent)` exposes only `run_code`, base tools register after `agent/created`, `registrations.getAll(agent)` is the visible registration view, and `restrict({allow})` filters inherited tools while keeping own registrations.
+- Draft verification: existing `tests/plugin.test.js` 21/21, `tests/search.test.js` 9/9, new rc.2 regression 4/4. The same new tests fail 3/4 against the live 0.5.3 implementation.
+
+### Scope
+
+- Only `plugins/dsh-ptc-tool-search-030` (030 local version) was modified; the original `plugins/dsh-ptc-tool-search` 0.4.0 used by 021/022 was not touched.
+
+### Live acceptance — 2026-12-15 11:51 (fresh rc.2 process, Web GUI port 52247)
+
+- Initial system snapshot: 16,406 chars, 14 parts; `tools:sdk` 13,614 chars (was 185,961), `tools:index` 2,369 chars. SDK exposed 12 direct bindings: `read/write/edit/skill/pwsh/memory_read/tool_search/tool_load/tool_unload/tool_inventory/tool_require/cua`; `office_read/excel_open/session_search/grep/terminal_list` were `undefined`.
+- `tool_inventory`: permanent=`[edit,memory_read,pwsh,read,skill,write]`, selected/loaded only permanent, availableCount=116, memoryRead=available, gated=`[document_convert,document_recalculate,document_render,office_convert]` with activationSkill `office`.
+- Load/unload probe: `tool_load([terminal_list])` → next SDK had 13 keys including `terminal_list`; call returned `[]`; unloaded tools stayed hidden. `tool_unload([terminal_list])` → next SDK had 12 keys, `terminal_list` undefined, headroom 16, capacity 16, exceptionLatched false. System snapshot after load: 14,066 chars `tools:sdk` 14,003; after unload: 13,677 chars `tools:sdk` 13,614 (only loaded set emitted).
+- Gate probe: `tool_load([document_convert])` refused `{reason:"gated", activationSkill:"office"}`. `skill({name:"office"})` → next SDK exposed `document_render/document_convert/document_recalculate` (15 keys total), inventory selected/required all three, gated `[]`, `document_recalculate(sample.xlsx)` succeeded in 1,427 ms returning 6,645 B temp xlsx. `office_read` remained `undefined`.
+- Post-restart snapshot sizes: baseline 16,406 chars → after office activation 18,994 chars total (`tools:index` 2,225 + `tools:sdk` 16,641); each load/unload still appends one snapshot of the current loaded-only SDK (~3.5–5k tokens) due DSH rc.2 in-history system prompt updates. Old pre-restart snapshots remain in this resumed session's history until compaction/new session; new snapshots themselves are small.
+
+## 0.5.3 — 2026-12-14
+
+- `engines.dsh` widened from exact `0.3.0-rc.1` to `>=0.3.0-rc.1 <0.4.0-0`, so a future 0.3.0-rc.2 home passes the compatibility gate without a profile exemption. Runtime code unchanged from 0.5.2.
+
 ## 0.5.2 — 2026-12-14
 
 - Refresh the catalog on every `step/start` and on every `tool_search` execution, not only at `turn/start` and not only when empty: the agent's base tools (pwsh/read/write/skill/web_*) are assembled after `turn/start`, so the index stayed at app-scope tools only.

@@ -10,13 +10,17 @@
         searchDescriptionChars: 500
         loadBatchMax: 5
         gatedTools:
-          office_render: office
+          document_render: office
+          document_convert: office
+          document_recalculate: office
           office_convert: office
-          office_recalculate: office
         activationSkillByTool:
-          office_render: office
+          document_render: office
+          document_convert: office
+          document_recalculate: office
           office_convert: office
-          office_recalculate: office
         requiredToolsBySkill:
           office:
-            - office_render
+            - document_render
+            - document_convert
+            - document_recalculate
