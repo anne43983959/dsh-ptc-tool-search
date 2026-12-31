@@ -1,9 +1,9 @@
 {
   "name": "@hrygo/dsh-ptc-tool-search",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "type": "module",
   "main": "./index.js",
-  "description": "Per-agent progressive tool discovery for DeepSeek Harness PTC (0.3.x build, rc.2 catalog completeness)",
+  "description": "Per-agent progressive tool discovery for DeepSeek Harness PTC (0.3.x-0.4.x; 0.4.0-rc.2 support; permanent timeline and job_output tools)",
   "author": "hrygo",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    "dsh": ">=0.3.0-rc.1 <0.5.0-0"
   },
   "dsh": {
     "bundle": {

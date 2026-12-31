@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 — 2026-12-31
+
+### Changed
+
+- Adapted to DSH 0.4.0-rc.2: `engines.dsh` widened from `>=0.3.0-rc.1 <0.4.0-0` to `>=0.3.0-rc.1 <0.5.0-0`. The rc.2 app-boot `evaluatePluginCompatibility` reports the manifest compatible with `0.4.0-rc.2` (and 0.3.0-rc.1 through 0.4.1) with no exemption; the profile's exact-version exemption for `@hrygo/dsh-ptc-tool-search@0.5.5` is no longer needed by 0.6.0. Profile `compatibility.json` was not modified in this iteration; the stale 0.5.5 entry is unused. Package version/description, README.md and README.zh.md updated.
+- Permanent tool set expanded from 6 to 11: `pwsh`, `read`, `write`, `edit`, `memory_read`, `skill`, plus `timeline_tree`, `timeline_tasks`, `timeline_pull`, `timeline_read`, `job_output`. Implemented in `DEFAULT_PERMANENT` and the deployed `cordis.patch.yml`; `maxPermanent` now derives from `DEFAULT_PERMANENT.length` (11).
+- The five new permanent tools never enter `selected`, do not consume load slots (`headroom` stays 16 with permanent-only loaded set), cannot be unloaded, and stay visible across catalog refreshes — including when registered after the first restriction. Basis: session `b57bce87-68df-464f-8f76-5239088ab68c` turns 24–26 (44 timeline failures + 8 main-session job_output failures were `tools.X is not a function` because the tools were not loaded; recommended minimal permanent set is these five). `timeline_reply` (present in 0.4.0-rc.2), `job_kill` and `job_list` intentionally remain on demand per the conclusion.
+- Added the `timeline` capability group (`/^timeline_/i`) so the resident index, search results and inventory groups no longer report `timeline_*` under `singleton`.
+
+### Tests
+
+- `tests/rc2-regression.test.js` extended from 5 to 7 tests: (1) `timeline_*` + `job_output` are permanent/visible without load, consume zero capacity, survive unload attempts, and are excluded from search matches; (2) late-registered new permanent tools become visible without load after catalog refresh while exactly one restriction mask remains active. The rc2 fixture's permanent base expanded to the 11 names and `job_output` moved out of the late-only set.
+- `node --check` clean for `index.js`, `search.js`, `tests/rc2-regression.test.js`; `tests/plugin.test.js` 21/21, `tests/search.test.js` 9/9, `tests/rc2-regression.test.js` 7/7 → **37 passing**.
+- Compatibility matrix via rc2 app-boot evaluator (runtime 0.4.0-rc.2): compatible on `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0`, `0.3.5`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0`, `0.4.1`; incompatible on `0.5.0-0` / `0.5.0-rc.1` (outside declared range).
+
+### Remote baseline and acceptance boundary
+
+- Rollback baseline pushed before development: branch `v0.5.5` at `23d5ce8ea04fa4731b769daf144d88faaf3555e7` (accepted 0.5.5 runtime code; only README/README.zh were updated before that push to record the baseline and rc.2-uncertified status).
+- Development baseline: branch `v0.6.0` (this commit; pushed after verification).
+- **Live acceptance on a restarted 0.4.0-rc.2 process is pending**: the running instance still has 0.5.5 loaded in memory. Expected after restart: `tool_inventory.permanent` contains all 11 tools, `selected=[]`, `headroom=16` (capacity 16); direct calls to `tools.timeline_tree` / `tools.timeline_tasks` / `tools.timeline_pull` / `tools.timeline_read` / `tools.job_output` succeed without `tool_load`; loading/unloading other tools does not remove them.
+
 ## 0.5.5 — 2026-12-15
 
 ### Fixed

@@ -5,7 +5,12 @@ export const inject = ['tools', 'agents', 'systemPrompt'];
 
 const BASE_CAPACITY = 16;
 const DEFAULT_EXCEPTION = 24;
-const DEFAULT_PERMANENT = ['pwsh', 'read', 'write', 'edit', 'memory_read', 'skill'];
+const DEFAULT_PERMANENT = [
+  'pwsh', 'read', 'write', 'edit', 'memory_read', 'skill',
+  // Resident in 0.6.0 for DSH 0.4.0-rc.2: timeline workflow tools plus background-job output.
+  // Permanent tools never consume load slots and cannot be unloaded.
+  'timeline_tree', 'timeline_tasks', 'timeline_pull', 'timeline_read', 'job_output',
+];
 const DEFAULT_LOAD_BATCH = 5;
 const DEFAULT_SEARCH_DESCRIPTION_CHARS = 500;
 const DEFAULT_ACTIVATION_SKILLS = {
@@ -25,6 +30,7 @@ const GROUPS = [
   ['team', /^(team_|send_message$|list_agents$|wait_agent$|spawn_teammate$|subagent$|subagent_fork$|interrupt_agent$)/i],
   ['media', /^(vision_|read_image$|generate_image$|comfyui)/i],
   ['jobs', /^job_/i],
+  ['timeline', /^timeline_/i],
   ['shell', /^(pwsh$|bash$|working_directory$)/i],
   ['file', /^(read$|write$|edit$|edit_run_code$|glob$|grep$|str_replace_editor$)/i],
   ['orchestration', /^(skill$|skill_|todo_write$|present$|ask_user_question$|create_goal$|get_goal$|update_goal$)/i],
@@ -741,7 +747,7 @@ export function apply(ctx, options = {}) {
     searchDescriptionChars: DEFAULT_SEARCH_DESCRIPTION_CHARS,
     loadBatchMax: DEFAULT_LOAD_BATCH,
     permanentTools: DEFAULT_PERMANENT,
-    maxPermanent: 6,
+    maxPermanent: DEFAULT_PERMANENT.length,
     requiredToolsBySkill: {},
     activationSkillByTool: DEFAULT_ACTIVATION_SKILLS,
     gatedTools: {},

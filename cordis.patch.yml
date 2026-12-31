@@ -9,6 +9,19 @@
         maxDescriptionChars: 160
         searchDescriptionChars: 500
         loadBatchMax: 5
+        maxPermanent: 11
+        permanentTools:
+          - pwsh
+          - read
+          - write
+          - edit
+          - memory_read
+          - skill
+          - timeline_tree
+          - timeline_tasks
+          - timeline_pull
+          - timeline_read
+          - job_output
         gatedTools:
           document_render: office
           document_convert: office

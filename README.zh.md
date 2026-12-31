@@ -1,19 +1,25 @@
-# PTC Tool Search（030 本地分支 0.5.5）
+# PTC Tool Search（0.6.0 — 030 分支，适配 DSH 0.4.0-rc.2）
 
-[hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) 的 030 独立分支，用于 DeepSeek Harness **0.3.0-rc.2** 的 PTC 渐进式工具发现；与 021/022 使用的 0.4.0 副本、以及上游分支仓库中的 0.5.0–0.5.2 分支分开维护，不发布到 npm。
+[hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) 的本地分支，用于 DeepSeek Harness **0.3.x–0.4.x** 的 PTC 渐进式工具发现；面向当前 **0.4.0-rc.2** 稳定实例迭代，同时延续 030 的 0.3.0-rc.2 血脉。与 021/022 使用的 0.4.0 副本、以及上游分支仓库中的 0.5.0–0.5.2 分支分开维护，不发布到 npm。
 
-> **远端回滚基线：** 分支 `origin/v0.5.5`（2026-12-31 推送）保存已验收的 0.5.5 运行代码，作为下一次迭代的回滚点。运行代码与 2026-12-15 验收版一致；推送前只更新了本自述。
-> **0.4.0-rc.2 状态——尚未认证：** 0.5.5 目前仅凭 profile 的精确版本兼容豁免被 0.4.0-rc.2 稳定实例加载；`engines.dsh` 仍只声明 `0.3.x`。不要把 0.5.5 当作 rc.2 认证版本；下一次迭代才更新兼容声明与常驻工具集。
+> **版本 0.6.0｜rc.2 适配 + timeline/job_output 永久常驻（源码基线；撰写时尚未完成重启后的实机验收）**
+> 包名 `@hrygo/dsh-ptc-tool-search@0.6.0`；兼容声明 `engines.dsh = ">=0.3.0-rc.1 <0.5.0-0"`。0.4.0-rc.2 的 app-boot 评估器（`evaluatePluginCompatibility`，含预发布版本）判定对 `0.4.0-rc.2` **无未满足要求**，因此 profile 里针对 `@hrygo/dsh-ptc-tool-search@0.5.5` 的精确版本豁免对 0.6.0 已不再需要（本次迭代未修改 profile 的 `compatibility.json`，旧的 0.5.5 条目只是不再被使用）。
+> 已验范围（2026-12-31 离线）：`node --check` 通过；测试 **plugin 21 + search 9 + rc2 regression 7 = 37 项全过**；rc2 夹具覆盖延迟注册基础工具、装载/卸载限制生命周期、office 门控工具、晚期注册基础工具、**timeline_* 与 job_output 永久常驻且不占槽位**，以及**晚期注册的新常驻工具无需装载即可见**。由于运行中的实例内存里仍是 0.5.5，**重启 0.4.0-rc.2 后的实机验收尚未执行**。重启后预期：`tool_inventory.permanent` = `[edit, job_output, memory_read, pwsh, read, skill, timeline_pull, timeline_read, timeline_tasks, timeline_tree, write]`、`selected=[]`、`headroom=16`（capacity 16），并且直接调用 `tools.timeline_*` / `tools.job_output` 无需 `tool_load` 即可成功。
+> 已知缺陷/边界：离线已验范围内未发现已知缺陷；实机 rc2 验收仍待重启确认。边界：仅作用于 PTC agent；已装载选择按存活 agent 保存，重启/resume 不持久化；`when` 条件不能直接求值，未配置的 gated 工具需装载尝试后发现；不改变权限/沙箱/审批；系统提示词历史由宿主管理，卸载不会删除旧快照（更小的快照在压缩或新请求序列前继续追加）；永久工具的 schema 会随每个请求进入上下文（五项新增常驻是设计取舍，它们不占装载槽位）。
+> **远端基线：** 分支 `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线（开发前推送；推送前只更新了本 README 与 README.zh）；分支 `origin/v0.6.0` 是本次迭代的基线。
 
-> **版本 0.5.5｜030 当前运行基线（2026-12-15 12:05 重启实测）**
-> 包名 `@hrygo/dsh-ptc-tool-search@0.5.5`；兼容声明接受 `0.3.x`，实测 DSH `0.3.0-rc.2`。
-> 已验证范围：初始 SDK 仅 12 个直接绑定；`tool_inventory` permanent=`[edit,memory_read,pwsh,read,skill,write]`、`selected=[]`、`availableCount=141`（恢复 `file=2`、`jobs=3`、`team=9`、`orchestration=5`）；`tool_search({query:"grep"})` matched=1；不先 search 直接 `tool_load({names:["glob"]})` 成功，下一请求可调用 `glob` 并返回 9 个路径，卸载后恢复六常驻基线；`tools:sdk` 基线 13,614 字符，装载 `glob` 为 14,584，卸载回到 13,614。测试 21+9+5=35 全过。
-> 已知缺陷/边界：未发现阻断 0.3.0-rc.2 使用的已知缺陷；仅作用于 PTC agent；已装载选择按存活 agent 保存，重启/resume 不持久化；`when` 不能直接求值，未配置的 gated 工具需装载尝试后发现；不改变权限/沙箱/审批；系统提示词历史由宿主管理，卸载不会删除旧快照（更小的快照在压缩或新请求序列前继续追加）；2026-12-31 新增的本地 Git 仓库跟踪 `origin`，并以 `origin/v0.5.5` 记录本构建的回滚基线；不要在活动 linked checkout 上执行 `git reset --hard`。
+## 0.6.0 为 0.4.0-rc.2 改了什么
 
-## 0.5.4 / 0.5.5 为 rc.2 修复了什么
+- **永久常驻工具集从 6 项扩到 11 项：** `pwsh`、`read`、`write`、`edit`、`memory_read`、`skill`，新增 `timeline_tree`、`timeline_tasks`、`timeline_pull`、`timeline_read`、`job_output`。这五项依据 2026-12-31 会话 `b57bce87-68df-464f-8f76-5239088ab68c`（第 24–26 轮）的结论加入：timeline 工作流工具与后台任务输出虽然被强制使用/高频调用，却因调用时未装载而反复报 `tools.X is not a function`。它们已加入 `DEFAULT_PERMANENT` 与部署用的 `cordis.patch.yml`，`maxPermanent` 改为由 `DEFAULT_PERMANENT.length` 派生（11）。
+- **永久常驻不占用装载槽位：** 它们位于 `state.permanent`，从不进入 `state.selected`，不影响 `headroom = capacity - selected.size`，不能被卸载（`tool_unload` 原样返回），也不会作为未装载结果出现在 `tool_search` 中。它们通过 `restrict({ allow })` 在目录刷新之间保持可见，包括在首次限制安装之后才注册的工具（沿用 0.5.5 的释放/读取/重装路径）。
+- **`timeline_reply` 保持按需装载：** 0.4.0-rc.2 运行时暴露五个 timeline 工具，但按结论只把四个（`timeline_tree`、`timeline_tasks`、`timeline_pull`、`timeline_read`）设为永久常驻；`timeline_reply` 仍像其他可变工具一样可搜索/装载；`job_kill`、`job_list` 同样按结论的最小集合保持按需。
+- **timeline 分组：** `tools:index` / `tool_search` / `tool_inventory.availableGroups` 新增 `timeline` 组（`/^timeline_/i`），不再把这些工具归入 `singleton`。
+- **rc.2 兼容声明：** `engines.dsh` 从 `<0.4.0-0` 放宽为 `>=0.3.0-rc.1 <0.5.0-0`；同步更新包描述、README 与 CHANGELOG。除 0.5.5 已有适配外无需改动宿主 API 调用：0.4.0-rc.2 运行时仍保持 0.5.4/0.5.5 使用的 scoped `ctx.tools.registrations.getAll(agent)`、`ctx.tools.restrict({allow})` 与 `systemPrompt.section()` 契约。该判断来自阅读 rc.2 的 `dsh-tools` / `dsh-tool-registry-ptc` 文档与 `dsh-app-boot` 兼容评估源码，以及离线契约夹具；重启后实机验收待做。
 
-- **0.5.4** 恢复首次限制：rc.2 上 `ctx.tools.getAll(agent)` 只返回 PTC 根条目 `run_code`，unscoped 视图又不含 agent/preset 基础工具，导致旧 catalog 漏常驻工具、从未安装 `restrict({allow})`、注入全量 SDK。现同时读取继承注册表，按 `permanent ∪ selected` 计算幂等掩码键，并更新为官方门控映射（`document_render`、`document_convert`、`document_recalculate` 以及 `office_convert`）。
-- **0.5.5** 补齐晚期注册基础工具（`glob`、`grep`、`job_*`、`subagent`、goal/todo/ask-user 等）漏出 catalog：这些工具在首次限制安装之后才注册。`refreshCatalog` 现同步释放本插件自己的掩码，读取完整继承视图，更新 catalog/permanent/gated/selected，并在 `finally` 重装最新掩码；释放窗口内无其他工具执行，最终可见集合不变。
+## 0.5.4 / 0.5.5 修复了什么
+
+- **0.5.4** 恢复首次限制：在 0.3.0-rc.2 上 `ctx.tools.getAll(agent)` 只返回 PTC 根条目 `run_code`，unscoped 视图又不含 agent/preset 基础工具，导致旧 catalog 漏常驻工具、从未安装 `restrict({allow})`、注入全量 SDK。本分支改为同时读取继承注册表，按 `permanent ∪ selected` 计算幂等掩码键，并更新为官方门控映射（`document_render`、`document_convert`、`document_recalculate` 以及 `office_convert`）。
+- **0.5.5** 补齐晚期注册基础工具（`glob`、`grep`、`job_*`、`subagent`、goal/todo/ask-user 等）：这些工具在首次限制安装之后才注册。`refreshCatalog` 现同步释放本插件自己的掩码，读取完整继承视图，更新 catalog/permanent/gated/selected，并在 `finally` 重装最新掩码；释放窗口内无其他工具执行，最终可见集合不变。
 - 插件不直接写入、删除或重写系统提示词历史，只改变工具可见性；在 `in-history` 宿主上，提示词变化以追加快照体现，压缩/新请求序列才清理。
 
 ## 激活与 catalog 刷新
@@ -24,21 +30,20 @@
 
 | 工具 | 用途 |
 | --- | --- |
-| `tool_search({ query })` | 只读。返回关键词命中且**未装载**的工具、描述、gated 标记与激活技能。空查询被拒（索引已常驻 SDK）；`limit` / `namesOnly` 为兼容接受但忽略。 |
-| `tool_load({ names, pin? })` | 按精确名装载（字符串或数组）。幂等（`alreadyLoaded`）、部分成功、单次批量上限、LRU 淘汰、gated 拒绝并提示技能、可 pin。技能或常驻索引已给出精确名字时可以直接 load，不必先 search。 |
-| `tool_unload({ names? })` | 卸载指定工具或全部已装载工具；不删除宿主提示词历史。 |
+| `tool_search({ query })` | 只读。返回关键词命中且**未装载**的工具、描述、gated 标记与激活技能。空查询被拒（索引已常驻 SDK）；`limit` / `namesOnly` 为兼容接受但忽略；永久常驻工具按已可用排除，不出现在结果中。 |
+| `tool_load({ names, pin? })` | 按精确名装载（字符串或数组）。幂等（`alreadyLoaded`）、部分成功、单次批量上限、LRU 淘汰、gated 拒绝并提示技能、可 pin。技能或常驻索引已给出精确名字时可直接 load，不必先 search；永久常驻名字返回 `alreadyLoaded`，不会进入 selected。 |
+| `tool_unload({ names? })` | 卸载指定工具或全部已装载工具；永久常驻工具不受影响；不删除宿主提示词历史。 |
 | `tool_require({ names?, clear? })` | 兼容别名：只对已装载工具设 pin，不装载；优先用 `tool_load({ pin: true })`。 |
 | `tool_inventory({})` | 只读快照：selected/permanent/loaded/availableCount/availableGroups/evicted/required/gated/gatedSkills、admissionChecked、capacity/headroom/latch，以及 searched/loadCalls/refused/evicted 计数。 |
 
-`tool_search`、`tool_load`、`tool_unload`、`tool_require`（以及只读的 `tool_inventory`）是控制面调用：读完结果结束本步，下一模型请求才携带新 SDK；不能在同一个 `run_code` 程序内装载后立即调用新工具。
+`tool_search`、`tool_load`、`tool_unload`、`tool_require`（以及只读的 `tool_inventory`）是控制面调用：读完结果结束本步，下一模型请求才携带新 SDK；不能在同一个 `run_code` 程序内装载后立即调用新工具。永久常驻工具（`permanent`）已直接声明在 SDK 中，无需控制面调用。
 
 ## 常驻索引、门控与容量
 
-- 常驻 `tools:index` 按能力组列出全部已注册工具，不含描述/装载状态；已知 gated 工具标为 `name[skill]`。
-- 门控来自配置 `gatedTools` 与对 `exec.toolSet`/`selected` 的对账；调用对应技能会清除标记，并自动装载 `requiredToolsBySkill` 映射的工具（030 为 `office` → 三个 `document_*` 工具）。
-- 默认可变容量 16（`maxLoaded`）；一回合内所有已装载工具都被调用后闩锁到 24（`exceptionMax`），`turn/start` 复位；`headroom = max(0, capacity - selected.size)`；`loadBatchMax=5`；pin 工具不因非活动被淘汰，显式 unload 仍可移除。
-- `cordis.patch.yml` 配置键：`enabled`、`maxLoaded=16`、`exceptionMax=24`、`maxQueryChars=256`、`maxDescriptionChars=160`、`searchDescriptionChars=500`、`loadBatchMax=5`、`permanentTools=pwsh,read,write,edit,memory_read,skill`、`maxPermanent=6`、`requiredToolsBySkill={}`（030 配置 `office`）、`activationSkillByTool`、`gatedTools`（030 配置官方 office 工具）。修改配置后需重启。
-
+- 常驻 `tools:index` 按能力组列出全部已注册工具，不含描述/装载状态；已知 gated 工具标为 `name[skill]`；`timeline_*` 归入 `timeline` 组。
+- 门控来自配置 `gatedTools` 与对 `exec.toolStep.declarations` 和 `selected` 的对账（当前 rc.2 契约；0.5.x 历史条目中的 `exec.toolSet` 为旧称）；调用对应技能会清除标记，并自动装载 `requiredToolsBySkill` 映射的工具（部署配置为 `office` → 三个 `document_*` 工具）。
+- 默认可变容量 16（`maxLoaded`）；一回合内所有已装载工具都被调用后闩锁到 24（`exceptionMax`），`turn/start` 复位；`headroom = max(0, capacity - selected.size)`；`loadBatchMax=5`；pin 工具不因非活动被淘汰，显式 unload 仍可移除。**永久常驻工具不计入 `selected`、容量与 headroom。**
+- 配置键：`enabled`、`maxLoaded=16`、`exceptionMax=24`、`maxQueryChars=256`、`maxDescriptionChars=160`、`searchDescriptionChars=500`、`loadBatchMax=5`、`permanentTools` 默认即上述 11 个名字、`maxPermanent=11`（默认取 `permanentTools.length`）、`requiredToolsBySkill`（部署配置 `office`）、`activationSkillByTool`、`gatedTools`（部署配置官方 office 工具）。部署用 `cordis.patch.yml` 已显式写入 `maxPermanent: 11` 与 11 项 `permanentTools`。修改配置后需重启。
 
 ## MCP 工具
 
@@ -46,9 +51,9 @@
 
 **边界——on-demand MCP 服务。** 使用 `toolLoading: "on-demand"` 时，MCP 客户端把已加载的工具注册进该 agent 自己的作用域（own-scope registration）；这类注册不受 `ctx.tools.restrict` 约束，因此下一次请求即可调用、无需 `tool_load`，不计入 `selected`/容量，本插件也无法卸载它们。要让 MCP 工具同样遵循“先装载后使用”，需把每个此类服务设为 `toolLoading: "eager"`（或删除 on-demand 覆盖）：经共享 MCP manager 条目配置的服务改 `config.servers.<name>.toolLoading`（Settings 或 profile patch）；由已安装插件通过 `ctx.mcpManager.register(...)` 注册的服务，加载模式跟随该插件自身的配置与默认值——例如官方 `@deepseek-ai/dsh-tencent-docs` 默认 `on-demand`，可在 profile patch 中给该插件配置 `toolLoading: eager` 覆盖。本插件只记录这一边界，不代改 MCP 服务配置。
 
-## 安装（030 本地 link + bundle）
+## 安装（本地 link + bundle）
 
-030 profile 使用本地 link 依赖与 bundle 条目，由 bundle 应用 `cordis.patch.yml`。
+profile 使用本地 link 依赖与 bundle 条目，由 bundle 应用 `cordis.patch.yml`。
 
 ```powershell
 $launcher='<launcher>'
@@ -60,7 +65,7 @@ $env:DSH_HOME=$home
 node $bin plugin --profile web add "link:$launcher/plugins/dsh-ptc-tool-search-030" --config.store-dir=$store
 ```
 
-确认 `"@hrygo/dsh-ptc-tool-search"` 在 `dsh.profile.bundles` 中，重启实例并新建 PTC 会话。
+确认 `"@hrygo/dsh-ptc-tool-search"` 在 `dsh.profile.bundles` 中，重启实例并新建 PTC 会话。当前 rc2 稳定实例的 link 已指向 `plugins/dsh-ptc-tool-search-030`，新源码在下次实例重启后装载。
 
 ## 测试
 
@@ -72,12 +77,14 @@ node --check index.js
 node --check search.js
 ```
 
-沙箱禁止 `node --test` 子进程，直接逐文件运行；预期 21+9+5=35 通过。
+沙箱禁止 `node --test` 子进程，直接逐文件运行；预期 **21 + 9 + 7 = 37 项全过**。
+
+兼容性回读（rc2 app-boot 评估器，`runtime=0.4.0-rc.2`）：清单在 `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0`、`0.3.5`、`0.4.0-rc.1`、`0.4.0-rc.2`、`0.4.0`、`0.4.1` 上评估为 **compatible**；`0.5.0-0` / `0.5.0-rc.1` 超出 `<0.5.0-0` 声明范围。
 
 ## 回滚与已知缺口
 
-- **远端回滚基线：** `origin/v0.5.5` 是 0.5.5 的回滚基线；兄弟目录 `plugins/dsh-ptc-tool-search` 仍是旧 021/022 的 git 工作树（签出 0.4.0，远端分支到 0.5.2），不是本分支的回滚来源。回滚时不要扰动活动 linked checkout，可用 `git archive origin/v0.5.5` 导出干净副本（或另建 clone）后改指向 profile link；当前手动卸载路径仍是移除 profile 依赖与 bundle 条目。
-- 未声明为超出上述 030 rc.2 验收范围的定稿版本；无 npm 发布，也无稳定远端 release/tag（0.5.5 仅作为回滚/维护基线分支）。
+- **远端回滚基线：** `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线；`origin/v0.6.0` 是本次迭代的基线。兄弟目录 `plugins/dsh-ptc-tool-search` 仍是旧 021/022 的 git 工作树（签出 0.4.0，已 fetch 到远端 0.5.5 引用），不是本分支的回滚来源。回滚时不要扰动活动 linked checkout，可用 `git archive origin/v0.5.5` 导出干净副本（或另建 clone）后改指向 profile link；当前手动卸载路径仍是移除 profile 依赖与 bundle 条目。
+- 未声明为超出已述验收范围的定稿；rc2 重启后实机验收待做；无 npm 发布，也无稳定远端 release/tag（0.5.5 与 0.6.0 为基线/维护分支）。
 - 标准/native agent 不受影响；不改变权限、沙箱与审批。
 
 ## License
