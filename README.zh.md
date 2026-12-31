@@ -2,11 +2,11 @@
 
 [hrygo/dsh-ptc-tool-search](https://github.com/hrygo/dsh-ptc-tool-search) 的本地分支，用于 DeepSeek Harness **0.3.x–0.4.x** 的 PTC 渐进式工具发现；面向当前 **0.4.0-rc.2** 稳定实例迭代，同时延续 030 的 0.3.0-rc.2 血脉。与 021/022 使用的 0.4.0 副本、以及上游分支仓库中的 0.5.0–0.5.2 分支分开维护，不发布到 npm。
 
-> **版本 0.6.0｜rc.2 适配 + timeline/job_output 永久常驻（源码基线；撰写时尚未完成重启后的实机验收）**
+> **版本 0.6.0｜定稿发行：rc.2 适配 + timeline/job_output 永久常驻；2026-12-31 重启后在 DSH 0.4.0-rc.2 上实机验收通过**
 > 包名 `@hrygo/dsh-ptc-tool-search@0.6.0`；兼容声明 `engines.dsh = ">=0.3.0-rc.1 <0.5.0-0"`。0.4.0-rc.2 的 app-boot 评估器（`evaluatePluginCompatibility`，含预发布版本）判定对 `0.4.0-rc.2` **无未满足要求**，因此 profile 里针对 `@hrygo/dsh-ptc-tool-search@0.5.5` 的精确版本豁免对 0.6.0 已不再需要（本次迭代未修改 profile 的 `compatibility.json`，旧的 0.5.5 条目只是不再被使用）。
-> 已验范围（2026-12-31 离线）：`node --check` 通过；测试 **plugin 21 + search 9 + rc2 regression 7 = 37 项全过**；rc2 夹具覆盖延迟注册基础工具、装载/卸载限制生命周期、office 门控工具、晚期注册基础工具、**timeline_* 与 job_output 永久常驻且不占槽位**，以及**晚期注册的新常驻工具无需装载即可见**。由于运行中的实例内存里仍是 0.5.5，**重启 0.4.0-rc.2 后的实机验收尚未执行**。重启后预期：`tool_inventory.permanent` = `[edit, job_output, memory_read, pwsh, read, skill, timeline_pull, timeline_read, timeline_tasks, timeline_tree, write]`、`selected=[]`、`headroom=16`（capacity 16），并且直接调用 `tools.timeline_*` / `tools.job_output` 无需 `tool_load` 即可成功。
-> 已知缺陷/边界：离线已验范围内未发现已知缺陷；实机 rc2 验收仍待重启确认。边界：仅作用于 PTC agent；已装载选择按存活 agent 保存，重启/resume 不持久化；`when` 条件不能直接求值，未配置的 gated 工具需装载尝试后发现；不改变权限/沙箱/审批；系统提示词历史由宿主管理，卸载不会删除旧快照（更小的快照在压缩或新请求序列前继续追加）；永久工具的 schema 会随每个请求进入上下文（五项新增常驻是设计取舍，它们不占装载槽位）。
-> **远端基线：** 分支 `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线（开发前推送；推送前只更新了本 README 与 README.zh）；分支 `origin/v0.6.0` 是本次迭代的基线。
+> 已验范围（2026-12-31）：离线 `node --check` 通过；测试 **plugin 21 + search 9 + rc2 regression 7 = 37 项全过**；rc2 夹具覆盖延迟注册基础工具、装载/卸载限制生命周期、office 门控工具、晚期注册基础工具、**timeline_* 与 job_output 永久常驻且不占槽位**，以及**晚期注册的新常驻工具无需装载即可见**。**重启 0.4.0-rc.2 实例后实机验收通过**：`tool_inventory.permanent` = `[edit, job_output, memory_read, pwsh, read, skill, timeline_pull, timeline_read, timeline_tasks, timeline_tree, write]`（11 项）、`selected=[]`、`capacity=16`、`headroom=16`、`availableCount=153`；直接调用 `tools.timeline_tree` / `tools.timeline_tasks` / `tools.timeline_pull` / `tools.timeline_read` / `tools.job_output` 无需 `tool_load` 即成功；装载 `job_list` 后 `selected=[job_list]`、`headroom=15`、`evicted=[]`；卸载 `[job_list, timeline_tree, timeline_pull, job_output]` 仅移除 `job_list`，11 项常驻完好；`timeline_reply`、`job_kill`、`job_list` 保持按需。
+> 已知缺陷/边界：未发现已知缺陷；实机验收已通过（见上）。边界：仅作用于 PTC agent；已装载选择按存活 agent 保存，重启/resume 不持久化；`when` 条件不能直接求值，未配置的 gated 工具需装载尝试后发现；不改变权限/沙箱/审批；系统提示词历史由宿主管理，卸载不会删除旧快照（更小的快照在压缩或新请求序列前继续追加）；永久工具的 schema 会随每个请求进入上下文（五项新增常驻是设计取舍，它们不占装载槽位）。
+> **远端基线与发行：** 分支 `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线（开发前推送；推送前只更新了本 README 与 README.zh）；`v0.6.0` 是分支 `origin/v0.6.0` 上的定稿发行标签，并附 GitHub Release。
 
 ## 0.6.0 为 0.4.0-rc.2 改了什么
 
@@ -14,7 +14,7 @@
 - **永久常驻不占用装载槽位：** 它们位于 `state.permanent`，从不进入 `state.selected`，不影响 `headroom = capacity - selected.size`，不能被卸载（`tool_unload` 原样返回），也不会作为未装载结果出现在 `tool_search` 中。它们通过 `restrict({ allow })` 在目录刷新之间保持可见，包括在首次限制安装之后才注册的工具（沿用 0.5.5 的释放/读取/重装路径）。
 - **`timeline_reply` 保持按需装载：** 0.4.0-rc.2 运行时暴露五个 timeline 工具，但按结论只把四个（`timeline_tree`、`timeline_tasks`、`timeline_pull`、`timeline_read`）设为永久常驻；`timeline_reply` 仍像其他可变工具一样可搜索/装载；`job_kill`、`job_list` 同样按结论的最小集合保持按需。
 - **timeline 分组：** `tools:index` / `tool_search` / `tool_inventory.availableGroups` 新增 `timeline` 组（`/^timeline_/i`），不再把这些工具归入 `singleton`。
-- **rc.2 兼容声明：** `engines.dsh` 从 `<0.4.0-0` 放宽为 `>=0.3.0-rc.1 <0.5.0-0`；同步更新包描述、README 与 CHANGELOG。除 0.5.5 已有适配外无需改动宿主 API 调用：0.4.0-rc.2 运行时仍保持 0.5.4/0.5.5 使用的 scoped `ctx.tools.registrations.getAll(agent)`、`ctx.tools.restrict({allow})` 与 `systemPrompt.section()` 契约。该判断来自阅读 rc.2 的 `dsh-tools` / `dsh-tool-registry-ptc` 文档与 `dsh-app-boot` 兼容评估源码，以及离线契约夹具；重启后实机验收待做。
+- **rc.2 兼容声明：** `engines.dsh` 从 `<0.4.0-0` 放宽为 `>=0.3.0-rc.1 <0.5.0-0`；同步更新包描述、README 与 CHANGELOG。除 0.5.5 已有适配外无需改动宿主 API 调用：0.4.0-rc.2 运行时仍保持 0.5.4/0.5.5 使用的 scoped `ctx.tools.registrations.getAll(agent)`、`ctx.tools.restrict({allow})` 与 `systemPrompt.section()` 契约。该判断来自阅读 rc.2 的 `dsh-tools` / `dsh-tool-registry-ptc` 文档与 `dsh-app-boot` 兼容评估源码，以及离线契约夹具与重启后的实机验收。
 
 ## 0.5.4 / 0.5.5 修复了什么
 
@@ -83,8 +83,8 @@ node --check search.js
 
 ## 回滚与已知缺口
 
-- **远端回滚基线：** `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线；`origin/v0.6.0` 是本次迭代的基线。兄弟目录 `plugins/dsh-ptc-tool-search` 仍是旧 021/022 的 git 工作树（签出 0.4.0，已 fetch 到远端 0.5.5 引用），不是本分支的回滚来源。回滚时不要扰动活动 linked checkout，可用 `git archive origin/v0.5.5` 导出干净副本（或另建 clone）后改指向 profile link；当前手动卸载路径仍是移除 profile 依赖与 bundle 条目。
-- 未声明为超出已述验收范围的定稿；rc2 重启后实机验收待做；无 npm 发布，也无稳定远端 release/tag（0.5.5 与 0.6.0 为基线/维护分支）。
+- **远端回滚基线：** `origin/v0.5.5`（`23d5ce8ea04fa4731b769daf144d88faaf3555e7`）是已验收 0.5.5 的回滚基线；定稿 0.6.0 发行是分支 `origin/v0.6.0` 上的标签 `v0.6.0`。兄弟目录 `plugins/dsh-ptc-tool-search` 仍是旧 021/022 的 git 工作树（签出 0.4.0，已 fetch 到远端 0.5.5 引用），不是本分支的回滚来源。回滚时不要扰动活动 linked checkout，可用 `git archive origin/v0.5.5` 导出干净副本（或另建 clone）后改指向 profile link；当前手动卸载路径仍是移除 profile 依赖与 bundle 条目。
+- **定稿发行：** `v0.6.0` 是针对 DSH 0.4.0-rc.2 的定稿发行（Git tag + GitHub Release）；0.5.5 继续作为此前的回滚分支基线。无 npm 发布，GitHub Release 即远端发行产物。
 - 标准/native agent 不受影响；不改变权限、沙箱与审批。
 
 ## License

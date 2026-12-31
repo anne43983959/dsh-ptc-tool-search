@@ -15,11 +15,11 @@
 - `node --check` clean for `index.js`, `search.js`, `tests/rc2-regression.test.js`; `tests/plugin.test.js` 21/21, `tests/search.test.js` 9/9, `tests/rc2-regression.test.js` 7/7 → **37 passing**.
 - Compatibility matrix via rc2 app-boot evaluator (runtime 0.4.0-rc.2): compatible on `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0`, `0.3.5`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0`, `0.4.1`; incompatible on `0.5.0-0` / `0.5.0-rc.1` (outside declared range).
 
-### Remote baseline and acceptance boundary
+### Remote baseline, live acceptance and release
 
 - Rollback baseline pushed before development: branch `v0.5.5` at `23d5ce8ea04fa4731b769daf144d88faaf3555e7` (accepted 0.5.5 runtime code; only README/README.zh were updated before that push to record the baseline and rc.2-uncertified status).
-- Development baseline: branch `v0.6.0` (this commit; pushed after verification).
-- **Live acceptance on a restarted 0.4.0-rc.2 process is pending**: the running instance still has 0.5.5 loaded in memory. Expected after restart: `tool_inventory.permanent` contains all 11 tools, `selected=[]`, `headroom=16` (capacity 16); direct calls to `tools.timeline_tree` / `tools.timeline_tasks` / `tools.timeline_pull` / `tools.timeline_read` / `tools.job_output` succeed without `tool_load`; loading/unloading other tools does not remove them.
+- Development baseline: branch `v0.6.0`; finalized release tag `v0.6.0` with a GitHub Release.
+- **Live acceptance — passed on a restarted 0.4.0-rc.2 instance (2026-12-31):** `tool_inventory.permanent` and `loaded` both contained the 11 tools `[edit, job_output, memory_read, pwsh, read, skill, timeline_pull, timeline_read, timeline_tasks, timeline_tree, write]`; `selected=[]`, `capacity=16`, `headroom=16`, `availableCount=153`; `availableGroups` showed `timeline:1` / `jobs:2` (timeline_reply, job_kill, job_list still on demand) and `office_convert` remained gated. Without `tool_load`, direct calls to `tools.timeline_tree` (created self-check tree `tree-328ae6360b7ff930`), `tools.timeline_tasks` (3/3 tasks), `tools.timeline_pull`, `tools.timeline_read`, and `tools.job_output` (read background job `pwsh-d81074a6b9284677`, output `job-output-selfcheck-ok`, status `completed`) all succeeded. Loading `job_list` returned `loaded=[job_list]`, `headroom=15`, `evicted=[]`; the next request exposed `job_list` while all 11 permanent tools stayed loaded. `tool_unload([job_list, timeline_tree, timeline_pull, job_output])` unloaded only `job_list` (manual), left permanent/loaded at 11, restored `selected=[]` and `headroom=16`; after unload, `timeline_pull` was still directly callable and `job_list` left the SDK.
 
 ## 0.5.5 — 2026-12-15
 
